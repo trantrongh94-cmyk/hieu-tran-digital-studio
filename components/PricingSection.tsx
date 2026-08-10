@@ -19,25 +19,18 @@ interface PricingPlan {
   discount?: string;
 }
 
+// Tam thoi an nut xem chi tiet cua cac san pham sp02-sp18.
+// Du lieu, the san pham va trang chi tiet van duoc giu nguyen.
+function isDetailLinkTemporarilyHidden(plan: PricingPlan) {
+  const productPath = plan.href?.match(/^\/san-pham\/sp(\d{2})$/);
+
+  if (!productPath) return false;
+
+  const productNumber = Number(productPath[1]);
+  return productNumber >= 2 && productNumber <= 18;
+}
+
 const pricingPlans: PricingPlan[] = [
-  {
-    titleLine1: 'GEMINI PRO',
-    titleLine2: '3 GMAIL - 1 NĂM',
-    subtitleLine1: 'ADD FAM 2TB DRIVER',
-    subtitleLine2: 'GMAIL CHÍNH CHỦ CHỈ 549K',
-    subtitleLine3: 'TẶNG KEY 3 TOOL 60 NGÀY ',
-    price: '549K',
-    period: 'COMBO 1 NĂM',
-    features: [
-      'Gemini Pro + Add Fam Driver 2TB',
-      'Hỗ trợ 24/7 Zalo 0812.700.812',
-    ],
-    cta: 'Xem chi tiết',
-    badge: 'HOT',
-    image: '/products/main-1.jpg',
-    href: '/san-pham/sp01',
-    discount: 'COMBO',
-  },
   {
     titleLine1: 'GEMINI PRO',
     titleLine2: '1 GMAIL - 1 NĂM',
@@ -54,6 +47,7 @@ const pricingPlans: PricingPlan[] = [
     badge: 'ƯU ĐÃI',
     image: '/products/main-2.jpg',
     href: '/san-pham/sp02',
+    discount: '10%',
   },
   {
     titleLine1: 'CHAT GPT PLUS',
@@ -71,25 +65,6 @@ const pricingPlans: PricingPlan[] = [
     badge: 'HOT',
     image: '/products/main-3.jpg',
     href: '/san-pham/sp03',
-  },
-  {
-    titleLine1: 'TOOL AUTOMATION',
-    titleLine2: 'COMBO 4',
-    subtitleLine1: 'TẠO HÀNG LOẠT ẢNH/VIDEO',
-    subtitleLine2: 'FLOW - SEEDANCE - META - GPT',
-    subtitleLine3: 'TẶNG APP VOICE + BANANA',
-    price: '149K',
-    period: 'COMBO 6 THÁNG',
-    features: [
-      'Tạo ảnh, video hàng loạt từ prompt',
-      'Tự động tạo và tải về máy',
-      'TẶNG App Voice AI, App Banana Pro',
-    ],
-    cta: 'Xem chi tiết',
-    badge: 'COMBO',
-    image: '/products/main-4.jpg',
-    href: '/san-pham/sp04',
-    discount: 'GIẢM 10%',
   },
   {
     titleLine1: 'CANVA PRO',
@@ -161,24 +136,6 @@ const pricingPlans: PricingPlan[] = [
     image: '/products/main-8.jpg',
     href: '/san-pham/sp08',
     discount: 'GIẢM 10%',
-  },
-  {
-    titleLine1: 'PHẦN MỀM MKT',
-    titleLine2: '1 MÁY - VĨNH VIỄN',
-    subtitleLine1: 'MUA LẺ 1 PHẦN MỀM',
-    subtitleLine2: 'HOẶC TRỌN BỘ 8 PHẦN MỀM',
-    price: '799K - 3.900K',
-    period: 'LẺ 1 VĨNH VIỄN - COMBO 8 V.V',
-    features: [
-      'Xây dựng và nuôi hệ thống mạng xã hội',
-      'Seeding bài viết, video, livestream',
-      'Phù hợp YouTube, Facebook, TikTok, Insta',
-    ],
-    cta: 'Xem chi tiết',
-    badge: 'HOT',
-    image: '/products/main-9.jpg',
-    href: '/san-pham/sp09',
-    discount: 'GIẢM 15%',
   },
   {
     titleLine1: 'SUPER GROK ',
@@ -341,6 +298,8 @@ const topPlans: PricingPlan[] = [
 ];
 
 function ProductCard({ plan }: { plan: PricingPlan }) {
+  const isDetailLinkHidden = isDetailLinkTemporarilyHidden(plan);
+
   return (
     <div className="group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-cyan-400/15 bg-[#03182b] shadow-[0_0_0_1px_rgba(34,211,238,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/40 hover:shadow-[0_12px_28px_rgba(0,255,255,0.08)]">
       <div className="relative aspect-[4/3] overflow-hidden bg-[#07243d]">
@@ -391,12 +350,16 @@ function ProductCard({ plan }: { plan: PricingPlan }) {
         </div>
 
         <div className="mt-auto pt-3">
-          <Link
-            href={plan.href || '#'}
-            className="inline-flex h-9 w-full items-center justify-center rounded-full border border-cyan-300/20 bg-gradient-to-r from-cyan-400 to-cyan-300 px-3 text-[11px] font-bold text-black shadow-[0_8px_20px_rgba(34,211,238,0.20)] transition-all duration-300 hover:scale-[1.02] hover:from-cyan-300 hover:to-cyan-200"
-          >
-            Xem chi tiết
-          </Link>
+          {isDetailLinkHidden ? (
+            <div aria-hidden="true" className="h-9 w-full" />
+          ) : (
+            <Link
+              href={plan.href || '#'}
+              className="inline-flex h-9 w-full items-center justify-center rounded-full border border-cyan-300/20 bg-gradient-to-r from-cyan-400 to-cyan-300 px-3 text-[11px] font-bold text-black shadow-[0_8px_20px_rgba(34,211,238,0.20)] transition-all duration-300 hover:scale-[1.02] hover:from-cyan-300 hover:to-cyan-200"
+            >
+              Xem chi tiết
+            </Link>
+          )}
         </div>
       </div>
     </div>
