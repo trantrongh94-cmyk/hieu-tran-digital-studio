@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getValidTikTokAccessToken, TikTokNotConnectedError } from '@/lib/tiktok/get-valid-access-token'
+import { TikTokTokenStoreUnavailableError } from '@/lib/tiktok/redis'
 
 const TIKTOK_CREATOR_INFO_URL =
   'https://open.tiktokapis.com/v2/post/publish/creator_info/query/'
@@ -134,6 +135,7 @@ export async function POST(request: Request) {
   let accessToken: string
   try { accessToken = await getValidTikTokAccessToken() } catch (error) {
     if (error instanceof TikTokNotConnectedError) return errorResponse('tiktok_not_connected', 'TikTok account is not connected.', 401)
+    if (error instanceof TikTokTokenStoreUnavailableError) return errorResponse('token_store_unavailable', 'TikTok connection storage is temporarily unavailable.', 503)
     return errorResponse('tiktok_oauth_error', 'TikTok connection could not be refreshed.', 401)
   }
 

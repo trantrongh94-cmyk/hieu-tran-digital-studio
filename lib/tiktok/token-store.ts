@@ -1,6 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto'
-import { mkdir, readFile, rename, writeFile } from 'fs/promises'
-import path from 'path'
+import { getTikTokRedis, TikTokTokenStoreUnavailableError } from '@/lib/tiktok/redis'
 
 export type TikTokTokenBundle = {
   open_id: string
@@ -21,10 +20,24 @@ export interface TikTokTokenStore {
   delete(sessionId: string): Promise<void>
 }
 
-type StoredRecord = { iv: string; tag: string; ciphertext: string }
-type StoredFile = Record<string, StoredRecord>
-const STORE_DIRECTORY = path.join(process.cwd(), '.data')
-const STORE_PATH = path.join(STORE_DIRECTORY, 'tiktok-tokens.json')
+type EncryptedTokenRecord = {
+  version: 1
+  iv: string
+  authTag: string
+  encryptedPayload: string
+}
+
+type EncryptedTokenPayload = TikTokTokenBundle & { session_id: string }
+
+const KEY_PREFIX = 'tiktok:session:'
+const TTL_SAFETY_MARGIN_MS = 30 * 1000
+
+export class TikTokTokenExpiredError extends Error {
+  constructor() {
+    super('TikTok refresh token has expired.')
+    this.name = 'TikTokTokenExpiredError'
+  }
+}
 
 function encryptionKey() {
   const configuredKey = process.env.TOKEN_ENCRYPTION_KEY?.trim()
@@ -34,60 +47,87 @@ function encryptionKey() {
   return createHash('sha256').update(configuredKey).digest()
 }
 
-function encrypt(value: TikTokTokenBundle): StoredRecord {
+function encrypt(value: EncryptedTokenPayload): EncryptedTokenRecord {
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv)
-  const ciphertext = Buffer.concat([
+  const encryptedPayload = Buffer.concat([
     cipher.update(JSON.stringify(value), 'utf8'),
     cipher.final(),
   ])
   return {
+    version: 1,
     iv: iv.toString('base64url'),
-    tag: cipher.getAuthTag().toString('base64url'),
-    ciphertext: ciphertext.toString('base64url'),
+    authTag: cipher.getAuthTag().toString('base64url'),
+    encryptedPayload: encryptedPayload.toString('base64url'),
   }
 }
 
-function decrypt(record: StoredRecord): TikTokTokenBundle {
+function decrypt(record: EncryptedTokenRecord, expectedSessionId: string): TikTokTokenBundle {
+  if (
+    record.version !== 1 ||
+    typeof record.iv !== 'string' ||
+    typeof record.authTag !== 'string' ||
+    typeof record.encryptedPayload !== 'string'
+  ) {
+    throw new Error('Stored TikTok token record is invalid.')
+  }
+
   const decipher = createDecipheriv(
     'aes-256-gcm',
     encryptionKey(),
     Buffer.from(record.iv, 'base64url'),
   )
-  decipher.setAuthTag(Buffer.from(record.tag, 'base64url'))
+  decipher.setAuthTag(Buffer.from(record.authTag, 'base64url'))
   const plaintext = Buffer.concat([
-    decipher.update(Buffer.from(record.ciphertext, 'base64url')),
+    decipher.update(Buffer.from(record.encryptedPayload, 'base64url')),
     decipher.final(),
   ]).toString('utf8')
-  return JSON.parse(plaintext) as TikTokTokenBundle
+  const payload = JSON.parse(plaintext) as EncryptedTokenPayload
+  if (payload.session_id !== expectedSessionId) {
+    throw new Error('Stored TikTok token payload is invalid.')
+  }
+  const { session_id: _sessionId, ...token } = payload
+  return token
 }
 
-async function readStore(): Promise<StoredFile> {
+function keyForSession(sessionId: string) {
+  return `${KEY_PREFIX}${sessionId}`
+}
+
+function ttlForToken(token: TikTokTokenBundle) {
+  const ttl = token.refresh_expires_at - Date.now() - TTL_SAFETY_MARGIN_MS
+  if (!Number.isFinite(ttl) || ttl <= 0) throw new TikTokTokenExpiredError()
+  return Math.floor(ttl)
+}
+
+async function withTokenStore<T>(operation: () => Promise<T>) {
   try {
-    return JSON.parse(await readFile(STORE_PATH, 'utf8')) as StoredFile
+    return await operation()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
-    throw error
+    if (
+      error instanceof TikTokTokenStoreUnavailableError ||
+      error instanceof TikTokTokenExpiredError
+    ) throw error
+    throw new TikTokTokenStoreUnavailableError()
   }
 }
 
-async function writeStore(data: StoredFile) {
-  await mkdir(STORE_DIRECTORY, { recursive: true })
-  const temporaryPath = `${STORE_PATH}.${randomBytes(6).toString('hex')}.tmp`
-  await writeFile(temporaryPath, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 })
-  await rename(temporaryPath, STORE_PATH)
-}
-
-class LocalEncryptedTikTokTokenStore implements TikTokTokenStore {
+class RedisEncryptedTikTokTokenStore implements TikTokTokenStore {
   async getBySession(sessionId: string) {
-    const record = (await readStore())[sessionId]
-    return record ? decrypt(record) : null
+    return withTokenStore(async () => {
+      const record = await getTikTokRedis().get<EncryptedTokenRecord>(keyForSession(sessionId))
+      return record ? decrypt(record, sessionId) : null
+    })
   }
 
   async save(sessionId: string, token: TikTokTokenBundle) {
-    const data = await readStore()
-    data[sessionId] = encrypt(token)
-    await writeStore(data)
+    await withTokenStore(async () => {
+      await getTikTokRedis().set(
+        keyForSession(sessionId),
+        encrypt({ ...token, session_id: sessionId }),
+        { px: ttlForToken(token) },
+      )
+    })
   }
 
   async update(sessionId: string, token: TikTokTokenBundle) {
@@ -95,11 +135,10 @@ class LocalEncryptedTikTokTokenStore implements TikTokTokenStore {
   }
 
   async delete(sessionId: string) {
-    const data = await readStore()
-    delete data[sessionId]
-    await writeStore(data)
+    await withTokenStore(async () => {
+      await getTikTokRedis().del(keyForSession(sessionId))
+    })
   }
 }
 
-// Local-development implementation only. Replace this binding with a durable DB store in production.
-export const tiktokTokenStore: TikTokTokenStore = new LocalEncryptedTikTokTokenStore()
+export const tiktokTokenStore: TikTokTokenStore = new RedisEncryptedTikTokTokenStore()
