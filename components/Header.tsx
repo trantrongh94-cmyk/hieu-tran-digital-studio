@@ -8,7 +8,7 @@ import { Menu, X } from 'lucide-react'
 const navigation = [
   { label: 'Trang chủ', href: '/' },
   { label: 'Dịch vụ', href: '/#services' },
-  { label: 'Hieu Tran Automation', href: '/automation' },
+  { label: 'Hieu Tran Media Automation', href: '/automation' },
   { label: 'Livestream', href: '/dich-vu/livestream' },
   { label: 'Sản phẩm MMO', href: '/mmo' },
   { label: 'Affiliate', href: '/shop' },
