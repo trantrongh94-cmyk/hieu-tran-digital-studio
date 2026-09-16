@@ -78,7 +78,7 @@ export default function ProductDetailPage() {
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <a
-                href="https://zalo.me/0337146134"
+                href="https://zalo.me/0812700812"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-11 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-cyan-300 px-5 text-sm font-bold text-black transition hover:scale-[1.02]"

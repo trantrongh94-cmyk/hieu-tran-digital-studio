@@ -165,6 +165,10 @@ export function Footer() {
               Affiliate
             </Link>
 
+            <Link href="/automation" className="transition hover:text-accent">
+              Hieu Tran Automation
+            </Link>
+
             <Link href="/privacy-policy" className="transition hover:text-accent">
               Chính sách quyền riêng tư
             </Link>

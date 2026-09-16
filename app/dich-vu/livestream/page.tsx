@@ -57,7 +57,7 @@ Chỉ cần sửa các URL tại đây, không phải tìm trong toàn bộ file
 ===============================================================================
 */
 const LINKS = {
-  zalo: 'https://zalo.me/0337146134',
+  zalo: 'https://zalo.me/0812700812',
 
   // Thay bằng link thư mục Google Drive hình ảnh của bạn.
   referenceImages:
