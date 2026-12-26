@@ -29,7 +29,7 @@ export function ContactSection() {
               href="https://zalo.me/0812700812"
               icon={MessageCircle}
               label="Zalo Liên Hệ"
-              value="0812.700.812"
+              value="0394.417.714"
             />
             <ContactItem
               href="mailto:trantrongh94@gmail.com"
@@ -143,6 +143,7 @@ export function Footer() {
           <div className="space-y-4">
             <h4 className="font-bold text-foreground">LIÊN HỆ</h4>
             <ul className="space-y-3 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-accent" />0394.417.714</li>
               <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-accent" />0812.700.812</li>
               <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-accent" />trantrongh94@gmail.com</li>
               <li className="flex items-start gap-2"><MapPin className="mt-1 h-4 w-4 shrink-0 text-accent" />Hồ Chí Minh và các tỉnh thành lân cận</li>
